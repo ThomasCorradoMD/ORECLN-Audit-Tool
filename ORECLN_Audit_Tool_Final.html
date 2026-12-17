@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ECLN Audit">
+<meta name="theme-color" content="#990000">
+<title>OR Emergent Case Level Note — Audit Tool</title>
+<style>
+:root{--red:#990000;--red-d:#6e0000;--ink:#222;--mut:#666;--line:#ddd;--bg:#f6f4f2;--ok:#2e7d32;--wait:#b26a00;--need:#c62828;--res:#1565c0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Verdana,Geneva,sans-serif;font-size:15px;color:var(--ink);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--red);color:#fff;padding:14px 16px calc(10px) ;padding-top:calc(14px + env(safe-area-inset-top))}
+header h1{font-family:Georgia,serif;font-size:19px;margin:0;font-weight:normal}
+header .sub{font-size:12px;opacity:.85;margin-top:2px}
+nav{display:flex;background:var(--red-d);position:sticky;top:0;z-index:5}
+nav button{flex:1;background:none;border:0;color:#fff;opacity:.75;padding:12px 4px;font:inherit;font-size:13px;border-bottom:3px solid transparent}
+nav button.on{opacity:1;border-bottom-color:#fff;font-weight:bold}
+.badge{display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:#fff;color:var(--red);font-size:11px;margin-left:4px}
+main{max-width:640px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+h2{font-family:Georgia,serif;font-weight:normal;color:var(--red);font-size:18px;margin:0 0 10px}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid #bbb;border-radius:8px;background:#fff}
+textarea{min-height:60px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;padding:12px 6px;font:inherit;border:2px solid var(--red);background:#fff;color:var(--red);border-radius:8px}
+.seg button.on{background:var(--red);color:#fff}
+.seg.yn button.y.on{background:var(--ok);border-color:var(--ok)}
+.seg.yn button.n.on{background:var(--need);border-color:var(--need)}
+.seg.yn button.y{border-color:var(--ok);color:var(--ok)}
+.seg.yn button.n{border-color:var(--need);color:var(--need)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.now{flex:0 0 auto;padding:10px 12px;border:1px solid var(--red);background:#fff;color:var(--red);border-radius:8px;font:inherit;font-size:13px}
+.btn{display:block;width:100%;padding:14px;margin-top:14px;font:inherit;font-weight:bold;border:0;border-radius:8px;background:var(--red);color:#fff}
+.btn.sec{background:#fff;color:var(--red);border:2px solid var(--red);font-weight:normal}
+.btn.small{display:inline-block;width:auto;padding:8px 12px;margin:6px 6px 0 0;font-size:13px}
+#followup{border-left:4px solid var(--need);background:#fff7f7}
+.hidden{display:none!important}
+.rec{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.rec .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.rec .who{font-weight:bold}
+.rec .meta{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.5}
+.st{font-size:11px;padding:3px 8px;border-radius:12px;color:#fff;white-space:nowrap}
+.st.ok{background:var(--ok)}.st.wait{background:var(--wait)}.st.need{background:var(--need)}.st.res{background:var(--res)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.note{font-size:12px;color:var(--mut);line-height:1.5}
+.stat{display:flex;gap:8px;margin-bottom:12px}
+.stat div{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;font-family:Georgia,serif;color:var(--red)}
+.stat span{font-size:11px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50}
+#toast.show{opacity:.95}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+.modal .sheet{background:#fff;width:100%;max-width:640px;border-radius:14px 14px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{align-items:center}.modal .sheet{border-radius:14px}}
+.editing{background:#fff8e1;border:1px solid #f0c36d;padding:8px 10px;border-radius:8px;font-size:13px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>OR Emergent Case Level Note — Audit</h1>
+  <div class="sub">Stony Brook University Hospital · Perioperative Services</div>
+</header>
+<nav>
+  <button data-tab="new" class="on">New Audit</button>
+  <button data-tab="fu">Follow-Up<span class="badge" id="fuCount">0</span></button>
+  <button data-tab="all">Records</button>
+  <button data-tab="send">Send<span class="badge hidden" id="sendCount">0</span></button>
+</nav>
+
+<main>
+<!-- NEW AUDIT -->
+<section id="tab-new">
+  <div class="card">
+    <div id="editBanner" class="editing hidden">Editing an existing record. <a href="#" id="cancelEdit">Cancel</a></div>
+    <h2 id="formTitle">Log a leveled case</h2>
+    <label for="date">Case date</label>
+    <input type="date" id="date">
+    <label>Case level</label>
+    <div class="seg" id="levelSeg"></div>
+    <label for="surgeonSel">Attending surgeon</label>
+    <select id="surgeonSel"></select>
+    <input id="surgeon" class="hidden" autocomplete="off" placeholder="New surgeon: Last name, First name" style="margin-top:8px">
+    <div class="row" style="align-items:flex-start">
+      <div><label for="mrn">MRN</label><input id="mrn" autocomplete="off" autocapitalize="characters" inputmode="numeric" placeholder="MRN"></div>
+      <div style="flex:0 0 34%"><label for="initials">Pt initials</label><input id="initials" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="e.g. JD"></div>
+    </div>
+    <label for="room">OR room / location (optional)</label>
+    <select id="roomSel"></select>
+    <input id="room" class="hidden" autocomplete="off" placeholder="New room, e.g. OR 12" style="margin-top:8px">
+    <label>Emergent Case Level Note entered?</label>
+    <div class="seg yn" id="enteredSeg">
+      <button type="button" class="y" data-v="Y">Yes</button>
+      <button type="button" class="n" data-v="N">No</button>
+    </div>
+
+    <div id="followup" class="card hidden" style="margin-top:14px">
+      <h2 style="font-size:16px;color:var(--need)">Follow-up</h2>
+      <label for="notifiedAt">Surgeon notified (date/time)</label>
+      <div class="row"><input type="datetime-local" id="notifiedAt"><button type="button" class="now" data-now="notifiedAt">Now</button></div>
+      <label for="method">Notified by</label>
+      <select id="methodSel"></select>
+      <input id="method" class="hidden" autocomplete="off" placeholder="New method" style="margin-top:8px">
+      <label for="noteEnteredAt">Note entered (date/time)</label>
+      <div class="row"><input type="datetime-local" id="noteEnteredAt"><button type="button" class="now" data-now="noteEnteredAt">Now</button></div>
+      <div class="note" style="margin-top:8px">Leave these blank if they haven't happened yet. The case will wait on the Follow-Up tab.</div>
+    </div>
+
+    <label for="comments">Comments (optional)</label>
+    <textarea id="comments"></textarea>
+    <button class="btn" id="saveBtn">Save audit</button>
+  </div>
+  <div class="note" style="text-align:center">Auditor: <b id="auditorShow">not set</b> · change on the Send tab</div>
+</section>
+
+<!-- FOLLOW-UP -->
+<section id="tab-fu" class="hidden">
+  <div class="stat">
+    <div><b id="sNeed">0</b><span>Need notification</span></div>
+    <div><b id="sWait">0</b><span>Awaiting note</span></div>
+  </div>
+  <div id="fuList"></div>
+</section>
+
+<!-- ALL -->
+<section id="tab-all" class="hidden">
+  <input id="search" placeholder="Search surgeon, MRN, initials, level…" style="margin-bottom:12px">
+  <div id="allList"></div>
+</section>
+
+<!-- SEND / SETTINGS -->
+<section id="tab-send" class="hidden">
+  <div class="card">
+    <h2>Send to Master Log</h2>
+    <p class="note" id="sendInfo"></p>
+    <button class="btn" id="shareBtn">Share / Save data file</button>
+    <button class="btn sec" id="copyBtn">Copy data as text (paste into email/Teams)</button>
+    <button class="btn sec" id="csvBtn">Download CSV</button>
+    <p class="note" style="margin-top:12px">Every send includes all records on this device. The Master Log merges by record ID, so sending again won't create duplicates. Follow-up updates replace the older version.</p>
+  </div>
+  <div class="card">
+    <h2>Settings</h2>
+    <label for="auditor">Auditor name / initials</label>
+    <input id="auditor" placeholder="e.g. TC">
+    <label for="levels">Case levels (comma separated)</label>
+    <input id="levels">
+    <button class="btn sec" id="saveSettings">Save settings</button>
+    <div class="note" style="margin-top:16px">Dropdown entries are saved automatically when you save an audit and stay even after records are cleared. Tap × to remove one (past records are not changed).</div>
+    <label style="margin-top:14px">Surgeons</label><div id="mgr_surgeons"></div>
+    <label style="margin-top:14px">Rooms</label><div id="mgr_rooms"></div>
+    <label style="margin-top:14px">Notified-by methods</label><div id="mgr_methods"></div>
+  </div>
+  <div class="card">
+    <h2>Device data</h2>
+    <p class="note">Import a file from the Master Log to bring follow-up updates back to this device.</p>
+    <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    <button class="btn sec" id="importBtn">Import data file</button>
+    <button class="btn sec" id="clearClosed">Remove closed records already sent</button>
+    <button class="btn" id="clearAll" style="background:var(--need)">Clear all data</button>
+    <p class="note" style="margin-top:12px">Data is stored only in this browser on this device. Clearing Safari/Chrome website data will erase anything you haven't sent.</p>
+  </div>
+</section>
+</main>
+
+<div id="toast"></div>
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const KEY='ecln_audit_v1', SKEY='ecln_audit_settings_v1';
+const $=id=>document.getElementById(id);
+function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}}
+let recs=load(KEY,[]);
+let settings=Object.assign({auditor:'',levels:['Level 1','Level 2','Level 3','Level 4'],surgeons:[],rooms:[],methods:['Phone call','Text / Secure chat','Teams','In person','Email','Page'],lastExport:null},load(SKEY,{}));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(recs))}catch(e){alert('Could not save on this device: '+e.message)}}
+function saveS(){localStorage.setItem(SKEY,JSON.stringify(settings))}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+const today=()=>nowLocal().slice(0,10);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDT=s=>s?new Date(s).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const fmtD=s=>s?new Date(s+'T00:00').toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):'';
+const live=()=>recs.filter(r=>!r.deleted);
+function status(r){
+  if(r.entered==='Y')return['Compliant','ok'];
+  if(r.noteEnteredAt)return['Entered after notice','res'];
+  if(r.notifiedAt)return['Awaiting note','wait'];
+  return['Needs notification','need'];
+}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1800)}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  ['new','fu','all','send'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+  render();window.scrollTo(0,0);
+}
+
+/* ---------- form ---------- */
+let level='',entered='',editingId=null;
+function buildLevels(){
+  $('levelSeg').innerHTML=settings.levels.map(l=>`<button type="button" data-v="${esc(l)}">${esc(l.replace(/^Level\s*/i,'L'))}</button>`).join('');
+  $('levelSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{level=b.dataset.v;markSeg('levelSeg',level)});
+  markSeg('levelSeg',level);
+}
+function markSeg(id,v){$(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('enteredSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{entered=b.dataset.v;markSeg('enteredSeg',entered);$('followup').classList.toggle('hidden',entered!=='N')});
+document.querySelectorAll('[data-now]').forEach(b=>b.onclick=()=>{$(b.dataset.now).value=nowLocal()});
+
+function resetForm(){
+  editingId=null;level='';entered='';
+  $('date').value=today();['surgeon','mrn','initials','room','comments','notifiedAt','noteEnteredAt'].forEach(i=>$(i).value='');buildList('surgeons','');buildList('rooms','');buildList('methods','');
+  markSeg('levelSeg','');markSeg('enteredSeg','');$('followup').classList.add('hidden');
+  $('editBanner').classList.add('hidden');$('formTitle').textContent='Log a leveled case';$('saveBtn').textContent='Save audit';
+}
+function editRec(id){
+  const r=recs.find(x=>x.id===id);if(!r)return;
+  showTab('new');editingId=id;level=r.level;entered=r.entered;
+  $('date').value=r.date;addTo('surgeons',r.surgeon);buildList('surgeons',r.surgeon);addTo('rooms',r.room);buildList('rooms',r.room);$('mrn').value=r.mrn||'';$('initials').value=r.initials||'';$('comments').value=r.comments||'';
+  $('notifiedAt').value=r.notifiedAt||'';addTo('methods',r.method);buildList('methods',r.method);$('noteEnteredAt').value=r.noteEnteredAt||'';
+  if(!settings.levels.includes(level)){settings.levels.push(level);buildLevels()}
+  markSeg('levelSeg',level);markSeg('enteredSeg',entered);$('followup').classList.toggle('hidden',entered!=='N');
+  $('editBanner').classList.remove('hidden');$('formTitle').textContent='Edit record';$('saveBtn').textContent='Save changes';
+}
+$('cancelEdit').onclick=e=>{e.preventDefault();resetForm()};
+$('saveBtn').onclick=()=>{
+  const surgeon=$('surgeon').value.trim(),date=$('date').value;
+  const miss=[!date&&'date',!level&&'level',!surgeon&&'surgeon',!entered&&'note entered (Yes/No)'].filter(Boolean);
+  if(miss.length){alert('Please complete: '+miss.join(', '));return}
+  const mrn=$('mrn').value.trim(),initials=$('initials').value.trim().toUpperCase();
+  if(mrn&&live().some(x=>x.id!==editingId&&x.mrn===mrn&&x.date===date)&&!confirm('A record with this MRN and date already exists. Save anyway?'))return;
+  if(entered==='N'&&$('noteEnteredAt').value&&$('notifiedAt').value&&$('noteEnteredAt').value<$('notifiedAt').value&&!confirm('Note-entered time is before the notification time. Save anyway?'))return;
+  let r=editingId?recs.find(x=>x.id===editingId):{id:uid(),createdAt:new Date().toISOString(),auditor:settings.auditor};
+  addTo('surgeons',surgeon);addTo('rooms',$('room').value);if(entered==='N')addTo('methods',$('method').value);
+  Object.assign(r,{date,level,surgeon,mrn,initials,room:$('room').value.trim(),entered,comments:$('comments').value.trim()});
+  if(entered==='N'){r.notifiedAt=$('notifiedAt').value;r.method=$('method').value;r.noteEnteredAt=$('noteEnteredAt').value;if(r.notifiedAt&&!r.notifiedBy)r.notifiedBy=settings.auditor}
+  else{r.notifiedAt='';r.method='';r.noteEnteredAt='';r.notifiedBy=''}
+  r.updatedAt=new Date().toISOString();
+  if(!editingId)recs.push(r);
+  save();const wasEdit=!!editingId;resetForm();render();
+  toast(wasEdit?'Changes saved':(entered==='N'?'Saved: added to Follow-Up':'Saved'));
+};
+
+/* ---------- follow-up quick actions ---------- */
+function quick(id,kind){
+  const r=recs.find(x=>x.id===id);if(!r)return;
+  const isN=kind==='notify';
+  $('sheet').innerHTML=`<h2>${isN?'Log surgeon notification':'Log note entered'}</h2>
+   <div class="note">${esc(r.surgeon)} · ${esc(r.level)} · ${fmtD(r.date)}${r.initials?' · Pt '+esc(r.initials):''}${r.mrn?' · MRN '+esc(r.mrn):''}</div>
+   <label>${isN?'Notified at':'Note entered at'}</label>
+   <div class="row"><input type="datetime-local" id="qTime" value="${nowLocal()}"></div>
+   ${isN?`<label>Notified by</label><select id="qMethod">${settings.methods.map(m=>`<option>${esc(m)}</option>`).join('')}<option value="__new">+ Add new method</option></select>`:''}
+   <button class="btn" id="qSave">Save</button><button class="btn sec" id="qCancel">Cancel</button>`;
+  $('modal').classList.remove('hidden');
+  $('qCancel').onclick=closeModal;
+  if(isN)$('qMethod').onchange=()=>{if($('qMethod').value!=='__new')return;const n=(prompt('New notification method')||'').trim();if(n){addTo('methods',n);buildList('methods',$('method').value);$('qMethod').innerHTML=settings.methods.map(m=>`<option>${esc(m)}</option>`).join('')+'<option value="__new">+ Add new method</option>';$('qMethod').value=n}else $('qMethod').selectedIndex=0};
+  $('qSave').onclick=()=>{
+    const t=$('qTime').value;if(!t){alert('Enter a time');return}
+    if(isN){if($('qMethod').value==='__new'){alert('Choose a method');return}r.notifiedAt=t;r.method=$('qMethod').value;r.notifiedBy=settings.auditor}
+    else{if(r.notifiedAt&&t<r.notifiedAt&&!confirm('This is earlier than the notification time. Save anyway?'))return;r.noteEnteredAt=t}
+    r.updatedAt=new Date().toISOString();save();closeModal();render();toast('Updated');
+  };
+}
+function closeModal(){$('modal').classList.add('hidden')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+
+function delRec(id){
+  if(!confirm('Delete this record? The deletion will also apply in the Master Log after you send.'))return;
+  const r=recs.find(x=>x.id===id);r.deleted=true;r.updatedAt=new Date().toISOString();save();render();toast('Deleted');
+}
+
+/* ---------- render ---------- */
+function card(r,actions){
+  const [s,c]=status(r);
+  return `<div class="rec"><div class="top"><div><div class="who">${esc(r.surgeon)}</div>
+   <div class="meta">${r.initials||r.mrn?`Pt ${esc(r.initials)}${r.mrn?' · MRN '+esc(r.mrn):''}<br>`:''}${esc(r.level)} · ${fmtD(r.date)}${r.room?' · '+esc(r.room):''}
+   ${r.notifiedAt?`<br>Notified ${fmtDT(r.notifiedAt)}${r.method?' ('+esc(r.method)+')':''}`:''}
+   ${r.noteEnteredAt?`<br>Note entered ${fmtDT(r.noteEnteredAt)}`:''}
+   ${r.comments?`<br><i>${esc(r.comments)}</i>`:''}</div></div>
+   <span class="st ${c}">${s}</span></div>${actions}</div>`;
+}
+function render(){
+  const L=live().sort((a,b)=>(b.date+b.createdAt).localeCompare(a.date+a.createdAt));
+  const open=L.filter(r=>r.entered==='N'&&!r.noteEnteredAt);
+  $('fuCount').textContent=open.length;
+  $('sNeed').textContent=open.filter(r=>!r.notifiedAt).length;
+  $('sWait').textContent=open.filter(r=>r.notifiedAt).length;
+  $('fuList').innerHTML=open.length?open.map(r=>card(r,`<div>
+     ${!r.notifiedAt?`<button class="btn small" onclick="quick('${r.id}','notify')">📞 Log notification</button>`:''}
+     <button class="btn small ${r.notifiedAt?'':'sec'}" onclick="quick('${r.id}','entered')">✓ Note entered</button>
+     <button class="btn small sec" onclick="editRec('${r.id}')">Edit</button></div>`)).join(''):'<div class="empty">No open follow-ups 🎉</div>';
+  const q=$('search').value.trim().toLowerCase();
+  const A=q?L.filter(r=>[r.surgeon,r.level,r.room,r.date,r.mrn,r.initials,status(r)[0]].join(' ').toLowerCase().includes(q)):L;
+  $('allList').innerHTML=A.length?A.map(r=>card(r,`<div><button class="btn small sec" onclick="editRec('${r.id}')">Edit</button><button class="btn small sec" onclick="delRec('${r.id}')">Delete</button></div>`)).join(''):'<div class="empty">No records yet</div>';
+  const pend=recs.filter(r=>!settings.lastExport||r.updatedAt>settings.lastExport).length;
+  $('sendCount').textContent=pend;$('sendCount').classList.toggle('hidden',!pend);
+  $('sendInfo').innerHTML=`<b>${L.length}</b> records on this device · <b>${pend}</b> new or changed since last send<br>Last sent: ${settings.lastExport?new Date(settings.lastExport).toLocaleString():'never'}`;
+  $('auditorShow').textContent=settings.auditor||'not set';
+}
+$('search').oninput=render;
+
+/* ---------- export / import ---------- */
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`};
+function payload(){return JSON.stringify({app:'ECLN-Audit',version:1,exportedAt:new Date().toISOString(),auditor:settings.auditor,records:recs})}
+function markSent(){settings.lastExport=new Date().toISOString();saveS();render()}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+$('shareBtn').onclick=async()=>{
+  const name=`ORECLN_Audit_${(settings.auditor||'device').replace(/[^\w-]/g,'')}_${stamp()}.json`;
+  const blob=new Blob([payload()],{type:'application/json'});
+  try{
+    const file=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'ECLN Audit data'});markSent();toast('Shared');return}
+  }catch(e){if(e.name==='AbortError')return}
+  download(blob,name);markSent();toast('File saved');
+};
+$('copyBtn').onclick=async()=>{
+  try{await navigator.clipboard.writeText(payload());markSent();toast('Copied. Paste into the Master Log')}
+  catch(e){$('sheet').innerHTML=`<h2>Copy this text</h2><textarea style="min-height:200px" readonly>${esc(payload())}</textarea><button class="btn sec" onclick="closeModal()">Close</button>`;$('modal').classList.remove('hidden')}
+};
+const COLS=['id','date','level','surgeon','mrn','initials','room','entered','status','notifiedAt','method','notifiedBy','noteEnteredAt','auditor','comments','createdAt','updatedAt'];
+function toCSV(rows){const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  return [COLS.join(',')].concat(rows.map(r=>COLS.map(c=>q(c==='status'?status(r)[0]:r[c])).join(','))).join('\n')}
+$('csvBtn').onclick=()=>download(new Blob([toCSV(live())],{type:'text/csv'}),`ORECLN_Audit_${stamp()}.csv`);
+
+function merge(list){
+  (list||[]).forEach(r=>{if(r&&!r.deleted){addTo('surgeons',r.surgeon,true);addTo('rooms',r.room,true);addTo('methods',r.method,true)}});saveS();['surgeons','rooms','methods'].forEach(k=>buildList(k,$(LISTS[k].inp).value));
+  let a=0,u=0;
+  (list||[]).forEach(r=>{if(!r||!r.id)return;const i=recs.findIndex(x=>x.id===r.id);
+    if(i<0){recs.push(r);a++}else if((r.updatedAt||'')>(recs[i].updatedAt||'')){recs[i]=r;u++}});
+  save();render();return {a,u};
+}
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());const {a,u}=merge(Array.isArray(d)?d:d.records);toast(`${a} added · ${u} updated`)}
+  catch(err){alert('Could not read that file: '+err.message)}
+  e.target.value='';
+};
+$('clearClosed').onclick=()=>{
+  if(!settings.lastExport){alert('Nothing has been sent yet.');return}
+  const rm=recs.filter(r=>r.updatedAt<=settings.lastExport&&(r.deleted||r.entered==='Y'||r.noteEnteredAt));
+  if(!rm.length){toast('Nothing to remove');return}
+  if(!confirm(`Remove ${rm.length} closed records that were already sent? Open follow-ups stay.`))return;
+  const ids=new Set(rm.map(r=>r.id));recs=recs.filter(r=>!ids.has(r.id));save();render();toast(`${rm.length} removed`);
+};
+
+$('clearAll').onclick=()=>{
+  const n=live().length;
+  const unsent=recs.filter(r=>!settings.lastExport||r.updatedAt>settings.lastExport).length;
+  if(!confirm(`Erase ALL ${n} records from this device and start over?${unsent?`\n\n⚠️ ${unsent} records have NOT been sent to the Master Log and will be lost.`:''}`))return;
+  if(prompt('Type CLEAR to confirm')?.trim().toUpperCase()!=='CLEAR'){toast('Not cleared');return}
+  recs=[];settings.lastExport=null;save();saveS();resetForm();render();toast('All data cleared');
+};
+
+/* ---------- saved dropdown lists ---------- */
+const nkey=n=>String(n||'').toLowerCase().replace(/^dr\.?\s+/,'').replace(/\s+/g,' ').trim();
+const LISTS={
+  surgeons:{sel:'surgeonSel',inp:'surgeon',ph:'Select surgeon…',add:'+ Add new surgeon',sort:true},
+  rooms:{sel:'roomSel',inp:'room',ph:'Select room (optional)…',add:'+ Add new room',sort:true},
+  methods:{sel:'methodSel',inp:'method',ph:'—',add:'+ Add new method',sort:false}
+};
+function addTo(k,n,noSave){
+  n=String(n||'').trim();if(!n||n==='__new')return;const L=settings[k];
+  if(!L.some(x=>nkey(x)===nkey(n))){L.push(n);if(LISTS[k].sort)L.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));if(!noSave)saveS()}
+}
+function buildList(k,val){
+  const c=LISTS[k],L=settings[k],match=L.find(x=>nkey(x)===nkey(val));
+  $(c.sel).innerHTML=`<option value="">${c.ph}</option>`+L.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+`<option value="__new">${c.add}</option>`;
+  $(c.sel).value=match||'';$(c.inp).value=match||'';$(c.inp).classList.add('hidden');
+  $('mgr_'+k).innerHTML=L.length?L.map((n,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><span>${esc(n)}</span><button class="now" style="padding:4px 10px" onclick="removeFrom('${k}',${i})">×</button></div>`).join(''):'<div class="note">None yet.</div>';
+}
+function removeFrom(k,i){
+  const n=settings[k][i];if(!confirm(`Remove "${n}" from the dropdown?`))return;
+  settings[k].splice(i,1);saveS();const cur=$(LISTS[k].inp).value;buildList(k,cur===n?'':cur);toast('Removed');
+}
+Object.keys(LISTS).forEach(k=>{const c=LISTS[k];$(c.sel).onchange=()=>{
+  const v=$(c.sel).value;
+  if(v==='__new'){$(c.inp).value='';$(c.inp).classList.remove('hidden');$(c.inp).focus()}
+  else{$(c.inp).value=v;$(c.inp).classList.add('hidden')}
+}});
+live().forEach(r=>{addTo('surgeons',r.surgeon,true);addTo('rooms',r.room,true);addTo('methods',r.method,true)});saveS();
+
+/* ---------- settings ---------- */
+$('auditor').value=settings.auditor;$('levels').value=settings.levels.join(', ');
+$('saveSettings').onclick=()=>{
+  settings.auditor=$('auditor').value.trim();
+  const lv=$('levels').value.split(',').map(s=>s.trim()).filter(Boolean);if(lv.length)settings.levels=lv;
+  saveS();buildLevels();render();toast('Settings saved');
+};
+
+buildLevels();resetForm();render();
+if(!settings.auditor)setTimeout(()=>toast('Tip: set your auditor name on the Send tab'),600);
+</script>
+</body>
+</html>
